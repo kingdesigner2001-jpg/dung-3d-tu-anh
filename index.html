@@ -46,7 +46,7 @@ aside{display:flex;flex-direction:column;gap:12px}
 .chk input{width:20px;height:20px;accent-color:var(--acc);margin:1px 0 0;flex:none}
 .chk small{display:block;color:var(--mute);font-size:13px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-input[type=text],input[type=password],input[type=number]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:light-dark(#fff,#141415);font-size:16px;min-height:44px}
+select,input[type=text],input[type=password],input[type=number]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:light-dark(#fff,#141415);font-size:16px;min-height:44px}
 input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500;font-size:15px}
 .btn:hover:not(:disabled){border-color:var(--acc)}
@@ -86,6 +86,7 @@ details .in p{margin:0;color:var(--mute);font-size:13px}
 .dims label{display:grid;gap:4px;font-size:12px;color:var(--mute)}
 .dims input{width:100%}
 #pname,#mtl{width:100%}
+.seg.s3{grid-template-columns:repeat(3,1fr)}
 .qc{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px;font-size:13px}
 .qc li{padding:7px 10px 7px 30px;border-radius:9px;background:light-dark(#f6f5f2,#171718);position:relative;line-height:1.4}
 .qc li::before{position:absolute;left:10px;top:7px;font-weight:700}
@@ -229,7 +230,7 @@ pre{overflow-x:auto;background:light-dark(#f0eee9,#141415);padding:10px;border-r
         <label class="lab" for="mtl">Vật liệu Corona</label>
         <select id="mtl"></select>
         <div class="lab" style="margin-top:10px">Chất lượng lưới trong Max</div>
-        <div class="seg" role="radiogroup" aria-label="Chất lượng">
+        <div class="seg s3" role="radiogroup" aria-label="Chất lượng">
           <label><input type="radio" name="q" value="1"><span>Draft<small>giữ 25% đỉnh</small></span></label>
           <label><input type="radio" name="q" value="2" checked><span>Standard<small>giữ 50%</small></span></label>
           <label><input type="radio" name="q" value="3"><span>High<small>giữ nguyên</small></span></label>
