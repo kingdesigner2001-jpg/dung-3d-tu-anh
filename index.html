@@ -82,6 +82,18 @@ details .in p{margin:0;color:var(--mute);font-size:13px}
 .facts b{display:block;font-family:Sora,Inter,sans-serif;font-size:20px;font-weight:600;line-height:1.2}
 .facts span{font-size:12px;color:var(--mute)}
 .dl{display:grid;gap:8px}
+.dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dims label{display:grid;gap:4px;font-size:12px;color:var(--mute)}
+.dims input{width:100%}
+#pname,#mtl{width:100%}
+.qc{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px;font-size:13px}
+.qc li{padding:7px 10px 7px 30px;border-radius:9px;background:light-dark(#f6f5f2,#171718);position:relative;line-height:1.4}
+.qc li::before{position:absolute;left:10px;top:7px;font-weight:700}
+.qc .ok::before{content:"✓";color:#2f9e5b}
+.qc .warn::before{content:"!";color:#d98a00}
+.qc .bad::before{content:"✕";color:#d9412b}
+.qc .info::before{content:"i";color:var(--mute)}
+.qc .wait::before{content:"…";color:var(--mute)}
 .dl .btn{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .dl small{color:var(--mute);font-size:12px;font-weight:400}
 #hist{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
@@ -200,9 +212,28 @@ pre{overflow-x:auto;background:light-dark(#f0eee9,#141415);padding:10px;border-r
 
     <div class="exp card" id="exp" hidden>
       <div>
-        <h3>Kích thước thật</h3>
-        <label class="lab" for="hcm">Chiều cao món đồ (cm), để xuất đúng tỉ lệ</label>
-        <input type="number" id="hcm" min="0" step="0.1" placeholder="Ví dụ 75">
+        <h3>Chuẩn 3ds Max (XPRESS-MODEL)</h3>
+        <label class="lab" for="pname">Tên sản phẩm, dùng đặt tên file và đối tượng</label>
+        <input type="text" id="pname" placeholder="Ví dụ GheConnery" autocomplete="off" spellcheck="false">
+        <div class="lab" style="margin-top:10px">Kích thước thật (mm)</div>
+        <div class="dims">
+          <label><span>Rộng</span><input type="number" id="mW" min="0" step="1" inputmode="decimal"></label>
+          <label><span>Sâu</span><input type="number" id="mD" min="0" step="1" inputmode="decimal"></label>
+          <label><span>Cao</span><input type="number" id="mH" min="0" step="1" inputmode="decimal"></label>
+        </div>
+        <label class="chk"><input type="checkbox" id="keep" checked><span>Giữ tỉ lệ<small>Nhập một số, hai số kia tự tính. Bỏ chọn để kéo đúng cả 3 kích thước chính hãng.</small></span></label>
+        <div class="seg" role="radiogroup" aria-label="Nguồn kích thước">
+          <label><input type="radio" name="dsrc" value="off" checked><span>Chính hãng<small>theo spec, bản vẽ</small></span></label>
+          <label><input type="radio" name="dsrc" value="est"><span>Ước lượng<small>đoán từ ảnh</small></span></label>
+        </div>
+        <label class="lab" for="mtl">Vật liệu Corona</label>
+        <select id="mtl"></select>
+        <div class="lab" style="margin-top:10px">Chất lượng lưới trong Max</div>
+        <div class="seg" role="radiogroup" aria-label="Chất lượng">
+          <label><input type="radio" name="q" value="1"><span>Draft<small>giữ 25% đỉnh</small></span></label>
+          <label><input type="radio" name="q" value="2" checked><span>Standard<small>giữ 50%</small></span></label>
+          <label><input type="radio" name="q" value="3"><span>High<small>giữ nguyên</small></span></label>
+        </div>
         <div class="facts">
           <div><b id="fW">–</b><span>Rộng</span></div>
           <div><b id="fD">–</b><span>Sâu</span></div>
@@ -215,11 +246,15 @@ pre{overflow-x:auto;background:light-dark(#f0eee9,#141415);padding:10px;border-r
       <div>
         <h3>Tải về</h3>
         <div class="dl">
-          <button class="btn" id="dGlb" type="button">GLB <small>3ds Max 2023 trở lên, giữ texture</small></button>
-          <button class="btn" id="dObj" type="button">OBJ <small>chỉ hình khối, đơn vị cm</small></button>
+          <button class="btn go" id="dPack" type="button">Gói 3ds Max (.zip) <small>OBJ mm + script .ms + texture</small></button>
+          <button class="btn" id="dMs" type="button">Script .ms <small>nhập OBJ, scale, pivot, vật liệu</small></button>
+          <button class="btn" id="dObj" type="button">OBJ <small>đơn vị mm, pivot tâm đáy</small></button>
+          <button class="btn" id="dGlb" type="button">GLB <small>đơn vị mét, giữ texture</small></button>
           <button class="btn" id="dPng" type="button">Texture PNG <small>gán lại cho OBJ</small></button>
         </div>
         <p class="lab" id="dlNote" style="margin-top:8px"></p>
+        <h3 style="margin-top:14px">Kiểm tra (QC)</h3>
+        <ul class="qc" id="qc"><li class="wait">Đang kiểm tra lưới…</li></ul>
       </div>
     </div>
 
@@ -231,44 +266,7 @@ pre{overflow-x:auto;background:light-dark(#f0eee9,#141415);padding:10px;border-r
 </main>
 
 <section class="guide" data-own>
-  <h2>Cách dùng</h2>
-  <div class="steps">
-    <div class="card">
-      <h3>Dùng ngay</h3>
-      <ol>
-        <li>Mở trang bằng Chrome, tốt nhất qua link Space của anh (xem thẻ bên cạnh).</li>
-        <li>Chọn 1 ảnh, hoặc chọn Nhiều góc và thêm ảnh trước, sau, trái, phải. Bấm Tạo model 3D.</li>
-        <li>Nhập chiều cao thật, tải GLB hoặc OBJ.</li>
-      </ol>
-      <p style="margin-top:8px;color:var(--mute)">Khối trắng thường mất 1 đến 3 phút, có texture lâu hơn. Máy chủ công khai đông thì phải xếp hàng.</p>
-    </div>
-    <div class="card">
-      <h3>Đưa trang lên mạng (nên làm)</h3>
-      <ol>
-        <li>Đăng nhập <a href="https://huggingface.co/new-space">huggingface.co</a>, bấm New Space.</li>
-        <li>Đặt tên, chọn SDK là Static, để Public, bấm Create Space.</li>
-        <li>Vào tab Files, Upload files, tải file này lên với tên <code>index.html</code> (ghi đè file có sẵn).</li>
-        <li>Mở tab App: đó là link trang của anh, dùng được cả trên điện thoại.</li>
-      </ol>
-      <p style="margin-top:8px;color:var(--mute)">Mở file thẳng trên máy, Chrome có thể chặn kết nối tới máy chủ dựng 3D. Mở qua link Space thì không bị.</p>
-    </div>
-    <div class="card">
-      <h3>Thêm lượt miễn phí</h3>
-      <ol>
-        <li>Tạo tài khoản ở <a href="https://huggingface.co/join">huggingface.co</a>.</li>
-        <li>Vào Settings, Access Tokens, tạo token loại Read.</li>
-        <li>Dán vào ô HF token trong mục Máy chủ và lượt dùng.</li>
-      </ol>
-      <p style="margin-top:8px;color:var(--mute)">Muốn chạy riêng không xếp hàng: Duplicate Space <a href="https://huggingface.co/spaces/tencent/Hunyuan3D-2.1">tencent/Hunyuan3D-2.1</a> về tài khoản anh (thuê GPU, có phí) rồi điền tên Space mới.</p>
-    </div>
-    <div class="card">
-      <h3>Chạy trên máy riêng</h3>
-      <p>Cần card NVIDIA: khoảng 10 GB VRAM cho hình khối, 29 GB nếu cả texture. Mã nguồn ở <a href="https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1">GitHub Tencent-Hunyuan/Hunyuan3D-2.1</a>, cài theo README rồi chạy:</p>
-      <pre>python3 gradio_app.py --model_path tencent/Hunyuan3D-2.1 --subfolder hunyuan3d-dit-v2-1 --texgen_model_path tencent/Hunyuan3D-2.1 --low_vram_mode</pre>
-      <p>Máy chủ chạy trên máy chỉ nhận trang mở qua localhost: trong thư mục chứa file này chạy <code>python -m http.server 8000</code>, mở <code>http://localhost:8000/dung-3d-tu-anh.html</code>, rồi điền <code>http://127.0.0.1:8080</code> vào ô Máy chủ.</p>
-    </div>
-  </div>
-  <p class="lic">Trang này là giao diện riêng, gọi mô hình mã nguồn mở Hunyuan3D 2.1 (1 ảnh) và Hunyuan3D 2 mv (nhiều góc) của Tencent, theo giấy phép Tencent Hunyuan 3D Community của từng bản: không dùng ở EU, Anh và Hàn Quốc, không dùng kết quả để huấn luyện mô hình AI khác, sản phẩm trên 1 triệu người dùng mỗi tháng phải xin phép Tencent. Ảnh anh chọn được gửi tới máy chủ đã điền ở trên. Bản 13/12, số 6.</p>
+  <p class="lic">Trang này là giao diện riêng, gọi mô hình mã nguồn mở Hunyuan3D 2.1 (1 ảnh) và Hunyuan3D 2 mv (nhiều góc) của Tencent, theo giấy phép Tencent Hunyuan 3D Community của từng bản: không dùng ở EU, Anh và Hàn Quốc, không dùng kết quả để huấn luyện mô hình AI khác, sản phẩm trên 1 triệu người dùng mỗi tháng phải xin phép Tencent. Ảnh anh chọn được gửi tới máy chủ đã điền ở trên. Bản 13/12, số 7.</p>
 </section>
 
 <script data-own>
@@ -390,7 +388,7 @@ async function loadModel(blob, kind, name, thumbFromHist) {
   goHome();
   setMode(map || kind === 'glb' ? mode : 'clay');
   $('#empty').hidden = true; $('#tools').hidden = false; $('#exp').hidden = false;
-  showFacts();
+  prepExport(); showFacts();
   if (!thumbFromHist) setTimeout(() => addHist(cur), 400);
 }
 function goHome() { if (!home) return; cam.position.copy(home.pos); ctl.target.copy(home.tgt); ctl.update(); }
@@ -403,27 +401,162 @@ document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click'
 $('#spin').addEventListener('click', e => { ctl.autoRotate = !ctl.autoRotate; e.currentTarget.setAttribute('aria-pressed', String(ctl.autoRotate)); });
 $('#reset').addEventListener('click', goHome);
 
-/* ---------- size & export ---------- */
+/* ---------- size & export (chuẩn XPRESS-MODEL) ---------- */
 const fmt = n => n >= 100 ? Math.round(n).toLocaleString('vi-VN') : n.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
-function cmPerUnit() { const h = parseFloat($('#hcm').value); return h > 0 && cur?.size.y ? h / cur.size.y : 0; }
+const PRESETS = [
+  { id: 'tex', label: 'Giữ texture của model' },
+  { id: 'blackOak', label: 'Gỗ sồi đen (BlackOak)', rgb: [35, 30, 27], r: .55, m: 0 },
+  { id: 'walnut', label: 'Gỗ óc chó (Walnut)', rgb: [92, 62, 42], r: .5, m: 0 },
+  { id: 'cognacLeather', label: 'Da cognac (CognacLeather)', rgb: [140, 80, 45], r: .45, m: 0 },
+  { id: 'boucleCream', label: 'Vải bouclé kem (BoucleCream)', rgb: [225, 215, 200], r: .85, m: 0 },
+  { id: 'brushedBrass', label: 'Đồng xước (BrushedBrass)', rgb: [190, 150, 90], r: .3, m: 1 },
+  { id: 'matteBlack', label: 'Đen mờ (MatteBlack)', rgb: [25, 25, 25], r: .6, m: 0 },
+  { id: 'clearGlass', label: 'Kính trong (ClearGlass)', rgb: [225, 235, 235], r: .05, m: 0, glass: true },
+];
+$('#mtl').innerHTML = PRESETS.map(p => `<option value="${p.id}">${p.label}</option>`).join('');
+const preset = () => PRESETS.find(p => p.id === $('#mtl').value) || PRESETS[0];
+function tintClay() {
+  const p = preset();
+  if (p.id === 'tex') { clay.color.set(0xd8d2c8); clay.roughness = .85; clay.metalness = 0; clay.transparent = false; clay.opacity = 1; return; }
+  clay.color.setRGB(...p.rgb.map(v => v / 255), THREE.SRGBColorSpace);
+  clay.roughness = p.r; clay.metalness = p.m;
+  clay.transparent = !!p.glass; clay.opacity = p.glass ? .35 : 1;
+}
+$('#mtl').addEventListener('change', () => { tintClay(); if (preset().id !== 'tex') setMode('clay'); else if (cur?.map) setMode('orig'); });
+
+const ascii = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, c => c === 'đ' ? 'd' : 'D');
+function camel(s) {
+  const w = ascii(s || '').replace(/\.[^.]+$/, '').split(/[^A-Za-z0-9]+/).filter(Boolean);
+  let t = w.map(x => x[0].toUpperCase() + x.slice(1)).join('').slice(0, 40);
+  if (t && /^\d/.test(t)) t = 'Model' + t;
+  return t;
+}
+const pname = () => camel($('#pname').value) || 'Model3D';
+const AX = { mW: 'x', mD: 'z', mH: 'y' };
+const num = id => { const v = parseFloat($('#' + id).value); return v > 0 ? v : 0; };
+let lastDim = 'mH';
+/* mm trên một đơn vị của model, theo từng trục (x rộng, y cao, z sâu) */
+function mmScale() {
+  if (!cur) return null;
+  const s = cur.size, keep = $('#keep').checked;
+  if (keep) {
+    const id = num(lastDim) ? lastDim : ['mH', 'mW', 'mD'].find(num);
+    if (!id || !s[AX[id]]) return null;
+    const k = num(id) / s[AX[id]]; return { x: k, y: k, z: k };
+  }
+  const got = ['mW', 'mD', 'mH'].filter(num);
+  if (!got.length) return null;
+  const k0 = num(got[0]) / s[AX[got[0]]];
+  const f = id => num(id) && s[AX[id]] ? num(id) / s[AX[id]] : k0;
+  return { x: f('mW'), y: f('mH'), z: f('mD') };
+}
+function syncDims(from) {
+  if (!cur || !$('#keep').checked) return;
+  const k = num(from) && cur.size[AX[from]] ? num(from) / cur.size[AX[from]] : 0;
+  for (const id of ['mW', 'mD', 'mH']) if (id !== from) $('#' + id).value = k ? Math.round(cur.size[AX[id]] * k) : '';
+}
+for (const id of ['mW', 'mD', 'mH']) $('#' + id).addEventListener('input', () => { lastDim = id; syncDims(id); showFacts(); });
+$('#keep').addEventListener('change', () => { if ($('#keep').checked) syncDims(lastDim); showFacts(); });
+$('#pname').addEventListener('change', () => { $('#pname').value = pname(); });
+const dsrc = () => document.querySelector('input[name=dsrc]:checked')?.value || 'off';
+const quality = () => +(document.querySelector('input[name=q]:checked')?.value || 2);
+
 function showFacts() {
   if (!cur) return;
-  const k = cmPerUnit(), s = cur.size;
-  const v = x => k ? fmt(x * k) + ' cm' : fmt(x) + ' đv';
-  $('#fW').textContent = v(s.x); $('#fD').textContent = v(s.z); $('#fH').textContent = v(s.y);
+  const k = mmScale(), s = cur.size;
+  const v = (x, a) => k ? fmt(x * k[a]) + ' mm' : fmt(x) + ' đv';
+  $('#fW').textContent = v(s.x, 'x'); $('#fD').textContent = v(s.z, 'z'); $('#fH').textContent = v(s.y, 'y');
   $('#fF').textContent = fmt(cur.faces); $('#fV').textContent = fmt(cur.verts);
   $('#fT').textContent = cur.map ? 'Có' : 'Không';
   $('#dPng').disabled = !cur.map;
-  $('#dlNote').textContent = k ? 'Xuất theo kích thước thật: OBJ tính bằng cm, GLB tính bằng mét.' : 'Chưa nhập chiều cao: file giữ đơn vị gốc của model (đv), vào Max cần scale lại.';
+  $('#dlNote').textContent = k
+    ? `Xuất theo ${dsrc() === 'est' ? 'kích thước ước lượng' : 'kích thước chính hãng'}: OBJ và script tính bằng mm, GLB tính bằng mét. Pivot ở tâm đáy.`
+    : 'Chưa nhập kích thước: file giữ đơn vị gốc (đv). Script .ms vẫn chạy nhưng cần nhập kích thước trong bảng của Max.';
+  drawQC();
 }
-$('#hcm').addEventListener('input', showFacts);
+document.querySelectorAll('input[name=dsrc]').forEach(r => r.addEventListener('change', showFacts));
+function prepExport() {
+  if (!cur) return;
+  $('#pname').value = camel(cur.name) || 'Model3D';
+  for (const id of ['mW', 'mD', 'mH']) $('#' + id).value = '';
+  lastDim = 'mH';
+  if (!cur.map && $('#mtl').value === 'tex') $('#mtl').value = 'boucleCream';
+  if (cur.map) $('#mtl').value = 'tex';
+  tintClay();
+  qc = null; runQC();
+}
 
+/* ---------- QC lưới ---------- */
+let qc = null, qcRun = 0;
+async function runQC() {
+  const my = ++qcRun; qc = null; drawQC();
+  await new Promise(r => setTimeout(r, 30));
+  let tris = 0, degen = 0, vol = 0, open = 0, nonMan = 0;
+  const pos = [], keyOf = new Map();
+  const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const edges = new Map();
+  const md = Math.max(cur.size.x, cur.size.y, cur.size.z) || 1, q = 1e5 / md;
+  let step = 0;
+  for (const m of meshes()) {
+    const g = m.geometry, P = g.attributes.position, I = g.index;
+    m.updateWorldMatrix(true, false);
+    const ids = new Int32Array(P.count);
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld);
+      const k = Math.round(v.x * q) + ',' + Math.round(v.y * q) + ',' + Math.round(v.z * q);
+      let id = keyOf.get(k); if (id === undefined) { id = pos.length; keyOf.set(k, id); pos.push(v.clone()); }
+      ids[i] = id;
+    }
+    const n = I ? I.count : P.count;
+    for (let t = 0; t < n; t += 3) {
+      const i0 = ids[I ? I.getX(t) : t], i1 = ids[I ? I.getX(t + 1) : t + 1], i2 = ids[I ? I.getX(t + 2) : t + 2];
+      tris++;
+      a.copy(pos[i0]); b.copy(pos[i1]); c.copy(pos[i2]);
+      vol += a.dot(b.clone().cross(c)) / 6;
+      if (i0 === i1 || i1 === i2 || i0 === i2 || b.clone().sub(a).cross(c.clone().sub(a)).lengthSq() < 1e-14 * md * md * md * md) degen++;
+      for (const [p, r] of [[i0, i1], [i1, i2], [i2, i0]]) {
+        if (p === r) continue;
+        const e = p < r ? p * 4294967296 + r : r * 4294967296 + p;
+        edges.set(e, (edges.get(e) || 0) + 1);
+      }
+      if (++step % 200000 === 0) { await new Promise(r => setTimeout(r)); if (my !== qcRun) return; }
+    }
+  }
+  for (const n of edges.values()) { if (n === 1) open++; else if (n > 2) nonMan++; }
+  if (my !== qcRun) return;
+  qc = { tris, degen, vol, open, nonMan };
+  drawQC();
+}
+function meshes() { const out = []; model?.traverse(o => o.isMesh && out.push(o)); return out; }
+function drawQC() {
+  const ul = $('#qc'); if (!ul) return;
+  const li = (cls, t) => `<li class="${cls}">${t}</li>`;
+  const k = mmScale();
+  const rows = [];
+  rows.push(k ? li('ok', `Kích thước đã nhập (${dsrc() === 'est' ? 'ước lượng' : 'chính hãng'})`) : li('warn', 'Chưa nhập kích thước thật'));
+  rows.push(li('ok', 'Pivot tâm đáy [0,0,0], trục Y lên được script xoay sang Z lên'));
+  rows.push(li('ok', `Tên đối tượng ${pname()}_Mesh, nhóm ${pname()}_GRP`));
+  if (!qc) rows.push(li('wait', 'Đang kiểm tra lưới…'));
+  else {
+    rows.push(qc.open === 0 && qc.nonMan === 0 ? li('ok', 'Lưới kín (watertight)') : li('warn', `Lưới hở: ${fmt(qc.open)} cạnh biên${qc.nonMan ? `, ${fmt(qc.nonMan)} cạnh non-manifold` : ''}. Vẫn render được, cần Cap Holes nếu dùng Boolean.`));
+    rows.push(qc.degen === 0 ? li('ok', 'Không có mặt suy biến') : li('warn', `${fmt(qc.degen)} mặt suy biến (diện tích 0). Thường vô hại, nếu lỗi bóng thì Weld đỉnh trong Max.`));
+    rows.push(qc.vol > 0 ? li('ok', 'Pháp tuyến hướng ra ngoài (thể tích dương)') : li('bad', 'Thể tích âm: pháp tuyến có thể bị lật. Trong Max thêm Normal modifier, tick Flip.'));
+    rows.push(cur.faces > 200000 ? li('warn', `${fmt(cur.faces)} mặt, nặng cho scene. Chọn Draft hoặc Standard để giảm.`) : li('ok', `${fmt(cur.faces)} mặt, nhẹ`));
+  }
+  rows.push(li('info', 'Tên thuộc tính Corona chưa kiểm trên máy anh, script đã bọc try/catch và có Standard dự phòng'));
+  rows.push(li('info', 'Script .ms mới kiểm tra code tĩnh, chưa chạy thử trong 3ds Max'));
+  ul.innerHTML = rows.join('');
+}
+
+/* ---------- xuất file ---------- */
 function scaledClone(f) {
   const prev = mode; setMode('orig');
-  const g = new THREE.Group(); const c = model.clone(true); c.scale.setScalar(f); g.add(c); g.updateMatrixWorld(true);
+  const g = new THREE.Group(); const c = model.clone(true);
+  if (typeof f === 'number') c.scale.setScalar(f); else c.scale.set(f.x, f.y, f.z);
+  g.add(c); g.updateMatrixWorld(true);
   setMode(prev); return g;
 }
-const base = () => (cur?.name || 'model').replace(/\.[^.]+$/, '').replace(/[^\w\-]+/g, '_').slice(0, 60) || 'model';
+const base = () => pname();
 let dl = null;
 async function save(name, blob) {
   if (!inClaude) {
@@ -439,25 +572,343 @@ async function save(name, blob) {
   try { await dl.save({ filename: fname, data }); }
   catch (e) { if (e?.code !== 'declined') say('Không lưu được file: ' + (e?.message || e), true); }
 }
-$('#dGlb').addEventListener('click', async () => {
-  if (!cur) return;
-  const k = cmPerUnit();
-  if (!k && cur.kind === 'glb') return save(base() + '.glb', cur.blob);
-  const ab = await new GLTFExporter().parseAsync(scaledClone(k ? k / 100 : 1), { binary: true });
-  save(base() + (k ? '_' + Math.round(parseFloat($('#hcm').value)) + 'cm' : '') + '.glb', new Blob([ab], { type: 'model/gltf-binary' }));
-});
-$('#dObj').addEventListener('click', () => {
-  if (!cur) return;
-  const k = cmPerUnit();
-  const txt = new OBJExporter().parse(scaledClone(k || 1));
-  save(base() + (k ? '_cm' : '') + '.obj', new Blob([txt], { type: 'text/plain' }));
-});
-$('#dPng').addEventListener('click', () => {
-  const img = cur?.map?.image; if (!img) return;
+const files = () => { const P = pname(); return { obj: P + '_V1_0.obj', ms: P + '_Import_V1_0.ms', png: P + '_texture.png' }; };
+function objText() { return new OBJExporter().parse(scaledClone(mmScale() || 1)); }
+function pngBlob() {
+  const img = cur?.map?.image; if (!img) return Promise.resolve(null);
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
   c.getContext('2d').drawImage(img, 0, 0);
-  c.toBlob(b => b && save(base() + '_texture.png', b), 'image/png');
+  return new Promise(r => c.toBlob(r, 'image/png'));
+}
+function msText() {
+  const P = pname(), F = files(), k = mmScale(), s = cur.size;
+  const u = s.y ? 750 / s.y : 1;
+  const d = k ? { W: s.x * k.x, D: s.z * k.z, H: s.y * k.y } : { W: s.x * u, D: s.z * u, H: s.y * u };
+  const r1 = x => Math.round(x * 10) / 10;
+  const W = r1(d.W), D = r1(d.D), H = r1(d.H);
+  const pIdx = Math.max(1, PRESETS.findIndex(p => p.id === preset().id) + (cur.map ? 1 : 0));
+  const tex = !!cur.map;
+  const items = (tex ? ['"Giu texture"'] : []).concat(PRESETS.slice(1).map(p => '"' + ascii(p.label) + '"'));
+  const syms = (tex ? ['#tex'] : []).concat(PRESETS.slice(1).map(p => '#' + p.id));
+  const now = new Date().toISOString().slice(0, 10);
+  return `-- ============================================================
+-- ${F.ms} | XPRESS-MODEL | MILI STUDIO
+-- 3ds Max 2024 + Corona Renderer 15. Don vi nhap: mm.
+-- Tao tu trang "Dung 3D tu anh" ngay ${now}.
+-- Cach dung: de file nay cung thu muc voi ${F.obj}${tex ? ' va ' + F.png : ''},
+-- keo tha vao 3ds Max (hoac Scripting > Run Script), bam CREATE ${P.toUpperCase()}.
+-- Kich thuoc ${k ? (dsrc() === 'est' ? 'UOC LUONG tu anh' : 'CHINH HANG') : 'CHUA NHAP, tam de cao 750 mm, sua trong bang'}: R ${W} x S ${D} x C ${H} mm.
+-- Kiem tra: chi kiem tra code tinh, chua chay thu trong 3ds Max.
+-- ============================================================
+
+${MTL_BLOCK}
+
+global ${P}_lastNodes = #()
+global ${P}_dir = if (getThisScriptFilename()) == undefined then "" else getFilenamePath (getThisScriptFilename())
+
+-- mm -> don vi he thong cua scene
+fn ${P}_mm v = units.decodeValue ((v as string) + "mm")
+
+-- Khung bao chung cua nhieu node (toa do the gioi)
+fn ${P}_bbox nodes =
+(
+    local lo = [1e30, 1e30, 1e30]
+    local hi = [-1e30, -1e30, -1e30]
+    for n in nodes do
+    (
+        local a = n.min
+        local b = n.max
+        if a.x < lo.x do lo.x = a.x
+        if a.y < lo.y do lo.y = a.y
+        if a.z < lo.z do lo.z = a.z
+        if b.x > hi.x do hi.x = b.x
+        if b.y > hi.y do hi.y = b.y
+        if b.z > hi.z do hi.z = b.z
+    )
+    #(lo, hi)
+)
+
+-- Do lech ti le giua kich thuoc nhap va kich thuoc ky vong
+fn ${P}_ratioErr ex ey ez wx wy wz =
+(
+    local sa = ex + ey + ez
+    local sb = wx + wy + wz
+    if sa <= 0 or sb <= 0 then 1e9 else
+    (
+        (abs (ex/sa - wx/sb)) + (abs (ey/sa - wy/sb)) + (abs (ez/sa - wz/sb))
+    )
+)
+
+fn ${P}_build objPath dimW dimD dimH keepRatio axisMode qIdx mtlKey =
+(
+    local made = #()
+    if not (doesFileExist objPath) then
+    (
+        messageBox ("Khong thay file OBJ:\\n" + objPath) title:"XPRESS - ${P}"
+        return made
+    )
+    undo "Create ${P}" on
+    (
+        local before = objects as array
+        local ok = false
+        try (ok = importFile objPath #noPrompt using:ObjImp) catch (ok = importFile objPath #noPrompt)
+        local newNodes = for o in objects where (findItem before o) == 0 collect o
+        local geo = for o in newNodes where (superclassof o) == GeometryClass collect o
+        if geo.count == 0 then
+        (
+            messageBox "Nhap OBJ khong ra hinh khoi nao." title:"XPRESS - ${P}"
+            for o in newNodes where isValidNode o do delete o
+            return made
+        )
+        for o in newNodes where (findItem geo o) == 0 and isValidNode o do delete o
+
+        -- Truc: OBJ la Y len, Max la Z len. Tu nhan biet bo nhap da xoay chua.
+        local bb = ${P}_bbox geo
+        local ext = bb[2] - bb[1]
+        local errFlip = ${P}_ratioErr ext.x ext.y ext.z dimW dimD dimH
+        local errKeep = ${P}_ratioErr ext.x ext.y ext.z dimW dimH dimD
+        local needRot = false
+        if axisMode == 2 then needRot = false
+        else if axisMode == 3 then needRot = true
+        else needRot = errKeep < errFlip
+        if needRot do
+        (
+            local rotM = matrix3 [1,0,0] [0,0,1] [0,-1,0] [0,0,0]
+            for o in geo do o.transform = o.transform * rotM
+        )
+
+        -- Scale ve kich thuoc that (mm), quanh goc toa do
+        bb = ${P}_bbox geo
+        ext = bb[2] - bb[1]
+        local tx = ${P}_mm dimW
+        local ty = ${P}_mm dimD
+        local tz = ${P}_mm dimH
+        local sx = 1.0
+        local sy = 1.0
+        local sz = 1.0
+        if ext.z > 0 do sz = tz / ext.z
+        if keepRatio then
+        (
+            sx = sz
+            sy = sz
+        )
+        else
+        (
+            if ext.x > 0 do sx = tx / ext.x
+            if ext.y > 0 do sy = ty / ext.y
+        )
+        local scM = scaleMatrix [sx, sy, sz]
+        for o in geo do o.transform = o.transform * scM
+
+        -- Pivot tam day [0,0,0]
+        bb = ${P}_bbox geo
+        local offs = [-(bb[1].x + bb[2].x) / 2.0, -(bb[1].y + bb[2].y) / 2.0, -bb[1].z]
+        for o in geo do o.position = o.position + offs
+
+        -- Vat lieu
+        local mtl
+        if mtlKey == #tex then
+        (
+            mtl = xpressMakeMtl "XP_${P}_Texture" (color 200 200 200) 0.6 0
+            local texPath = ${P}_dir + "${F.png}"
+            if doesFileExist texPath do
+            (
+                local bm = Bitmaptexture fileName:texPath name:"${P}_texture"
+                try (mtl.baseTexmap = bm) catch (try (mtl.diffuseMap = bm) catch())
+                try (showTextureMap mtl bm true) catch()
+            )
+        )
+        else mtl = xpressPresetMtl mtlKey
+
+        -- Giam luoi theo chat luong: Draft 25%, Standard 50%, High giu nguyen
+        local pct = #(25.0, 50.0, 100.0)
+        for o in geo do
+        (
+            o.name = uniqueName "${P}_Mesh_"
+            try (resetXForm o) catch()
+            try (convertToPoly o) catch()
+            try (polyop.deleteIsoVerts o) catch()
+            o.material = mtl
+            if mtlKey != #tex do
+            (
+                local uvw = Uvwmap maptype:4 length:(${P}_mm 500) width:(${P}_mm 500) height:(${P}_mm 500)
+                try (uvw.realWorldMapSize = false) catch()
+                addModifier o uvw
+            )
+            if qIdx < 3 do
+            (
+                try
+                (
+                    local po = ProOptimizer()
+                    addModifier o po
+                    po.VertexPercent = pct[qIdx]
+                    po.Calculate = true
+                )
+                catch()
+            )
+            append made o
+        )
+
+        local grp = group geo name:(uniqueName "${P}_GRP_")
+        grp.pivot = [0, 0, 0]
+        append made grp
+        select grp
+    )
+    ${P}_lastNodes = made
+    made
+)
+
+-- Chi xoa nhung gi lan tao gan nhat sinh ra, khong dung wildcard.
+fn ${P}_deleteLast =
+(
+    local alive = for n in ${P}_lastNodes where isValidNode n collect n
+    if alive.count > 0 do
+    (
+        undo "Delete ${P}" on delete alive
+    )
+    ${P}_lastNodes = #()
+)
+
+try (destroyDialog ${P}_rollout) catch()
+rollout ${P}_rollout "XPRESS - ${P}" width:280
+(
+    edittext edtObj "OBJ" text:(${P}_dir + "${F.obj}")
+    button btnBrowse "Chon file OBJ khac..." width:250
+    spinner spnW "Rong (mm)" range:[1, 20000, ${W}] type:#float
+    spinner spnD "Sau (mm)"  range:[1, 20000, ${D}] type:#float
+    spinner spnH "Cao (mm)"  range:[1, 20000, ${H}] type:#float
+    checkbox chkKeep "Giu ti le (theo chieu cao)" checked:${$('#keep').checked ? 'true' : 'false'}
+    radiobuttons rdoAxis "Truc" labels:#("Tu nhan", "Giu nguyen", "Xoay Y-Z") default:1
+    radiobuttons rdoQ "Chat luong" labels:#("Draft", "Standard", "High") default:${quality()}
+    dropdownlist ddlMtl "Vat lieu" items:#(${items.join(', ')}) selection:${pIdx}
+    button btnCreate "CREATE ${P.toUpperCase()}" width:250 height:30
+    button btnDel "Delete last generated" width:250
+
+    on btnBrowse pressed do
+    (
+        local f = getOpenFileName caption:"Chon file OBJ" types:"OBJ (*.obj)|*.obj"
+        if f != undefined do edtObj.text = f
+    )
+    on btnCreate pressed do
+    (
+        local keys = #(${syms.join(', ')})
+        ${P}_build edtObj.text spnW.value spnD.value spnH.value chkKeep.checked rdoAxis.state rdoQ.state keys[ddlMtl.selection]
+    )
+    on btnDel pressed do ${P}_deleteLast()
+)
+createDialog ${P}_rollout
+`;
+}
+const MTL_BLOCK = `-- ============================================================
+-- XPRESS-MODEL | Khoi vat lieu Corona dung chung
+-- 3ds Max 2024 + Corona Renderer 15
+-- Cach dung: DAN NGUYEN KHOI NAY vao dau moi file .ms giao cho anh
+-- (file giao phai chay doc lap, khong fileIn file khac).
+-- Ten thuoc tinh Corona chua kiem tren may anh: moi lenh gan deu
+-- nam trong try/catch. Khi anh gui ket qua
+-- showProperties (CoronaPhysicalMtl()) thi sua lai cho dung.
+-- ============================================================
+
+-- Tao 1 vat lieu: Corona neu co, khong thi Standardmaterial.
+fn xpressMakeMtl nm col rough metal =
+(
+    local m
+    if classof CoronaPhysicalMtl == MaterialClass then
+    (
+        m = CoronaPhysicalMtl name:nm
+        try (m.baseColor = col) catch()
+        try (m.baseRoughness = rough) catch()
+        try (m.metalness = metal) catch()
+    )
+    else
+    (
+        m = Standardmaterial name:nm diffuse:col
+    )
+    m
+)
+
+-- Vat lieu kinh trong (refraction). Ten thuoc tinh chua kiem.
+fn xpressGlassMtl nm =
+(
+    local m = xpressMakeMtl nm (color 255 255 255) 0.02 0
+    if classof m == CoronaPhysicalMtl do
+    (
+        try (m.refractionAmount = 1.0) catch()
+        try (m.baseIor = 1.52) catch()
+    )
+    if classof m == Standardmaterial do m.opacity = 20
+    m
+)
+
+-- Vat lieu phat sang cho bong den.
+fn xpressLightMtl nm col intensity =
+(
+    local m
+    if classof CoronaLightMtl == MaterialClass then
+    (
+        m = CoronaLightMtl name:nm
+        try (m.color = col) catch()
+        try (m.intensity = intensity) catch()
+    )
+    else
+    (
+        m = Standardmaterial name:nm diffuse:col selfIllumAmount:100
+    )
+    m
+)
+
+-- Bang mau chuan XPRESS (khop bang trong references/modeling_and_materials.md).
+fn xpressPresetMtl presetName =
+(
+    case presetName of
+    (
+        #blackOak:      xpressMakeMtl "XP_BlackOak"      (color 35 30 27)    0.55 0
+        #walnut:        xpressMakeMtl "XP_Walnut"        (color 92 62 42)    0.5  0
+        #cognacLeather: xpressMakeMtl "XP_CognacLeather" (color 140 80 45)   0.45 0
+        #boucleCream:   xpressMakeMtl "XP_BoucleCream"   (color 225 215 200) 0.85 0
+        #brushedBrass:  xpressMakeMtl "XP_BrushedBrass"  (color 190 150 90)  0.3  1
+        #matteBlack:    xpressMakeMtl "XP_MatteBlack"    (color 25 25 25)    0.6  0
+        #clearGlass:    xpressGlassMtl "XP_ClearGlass"
+        default:        xpressMakeMtl ("XP_" + (presetName as string)) (color 128 128 128) 0.5 0
+    )
+)`;
+function readme() {
+  const P = pname(), F = files(), k = mmScale(), s = cur.size;
+  const mm = a => k ? Math.round(s[a] * k[a]) + ' mm' : 'chưa nhập';
+  return `${P} | XPRESS-MODEL
+Kích thước: Rộng ${mm('x')}, Sâu ${mm('z')}, Cao ${mm('y')} (${k ? (dsrc() === 'est' ? 'ước lượng từ ảnh' : 'chính hãng') : 'cần nhập trong bảng của Max'})
+Số mặt: ${cur.faces}. Vật liệu: ${preset().label}.
+
+1. Giải nén cả thư mục.
+2. Kéo ${F.ms} vào 3ds Max 2024.
+3. Bấm CREATE ${P.toUpperCase()}. Model vào đúng mm, pivot tâm đáy, nhóm ${P}_GRP.
+4. Nếu model nằm sai trục, chọn Trục "Giữ nguyên" hoặc "Xoay Y-Z", bấm Delete last generated rồi tạo lại.
+
+Lưu ý: script mới kiểm tra code tĩnh, chưa chạy thử trong Max. Tên thuộc tính Corona chưa kiểm, đã bọc try/catch.
+Model tạo bằng Hunyuan3D (Tencent Hunyuan 3D Community License).
+`;
+}
+$('#dPack').addEventListener('click', async () => {
+  if (!cur) return;
+  const { zipSync, strToU8 } = await import(FFLATE);
+  const F = files(), z = {};
+  z[F.obj] = strToU8(objText());
+  z[F.ms] = strToU8(msText());
+  const png = await pngBlob(); if (png) z[F.png] = new Uint8Array(await png.arrayBuffer());
+  z['DOC_' + pname() + '.txt'] = strToU8(readme());
+  save(pname() + '_3dsMax_V1_0.zip', new Blob([zipSync(z)], { type: 'application/zip' }));
 });
+$('#dMs').addEventListener('click', () => { if (cur) save(files().ms, new Blob([msText()], { type: 'text/plain' })); });
+$('#dObj').addEventListener('click', () => { if (cur) save(files().obj, new Blob([objText()], { type: 'text/plain' })); });
+$('#dGlb').addEventListener('click', async () => {
+  if (!cur) return;
+  const k = mmScale();
+  if (!k && cur.kind === 'glb') return save(base() + '.glb', cur.blob);
+  const f = k ? { x: k.x / 1000, y: k.y / 1000, z: k.z / 1000 } : 1;
+  const ab = await new GLTFExporter().parseAsync(scaledClone(f), { binary: true });
+  save(base() + '_V1_0.glb', new Blob([ab], { type: 'model/gltf-binary' }));
+});
+$('#dPng').addEventListener('click', async () => { const b = await pngBlob(); if (b) save(files().png, b); });
 
 /* ---------- history ---------- */
 const hist = [];
@@ -603,7 +1054,7 @@ function why(e) {
   if (/login|credentials|401|unauthor/i.test(m)) return 'Máy chủ cần đăng nhập. Anh kiểm tra lại HF token, hoặc dùng máy chủ công khai mặc định.' + detail;
   if (/sleep|paused|building|starting|runtime error/i.test(m)) return 'Máy chủ đang tạm nghỉ hoặc đang khởi động. Anh thử lại sau vài phút.' + detail;
   const net = /fetch|network|load failed|cors|could not|config|metadata|destructure|undefined|connect/i.test(m);
-  if (net && location.protocol === 'file:') return 'Chrome chặn trang mở thẳng từ file khi gọi máy chủ Hugging Face. Cách chắc chạy: đưa file này lên một Space tĩnh miễn phí (mục "Đưa trang lên mạng" ở dưới) rồi mở link đó.' + detail;
+  if (net && location.protocol === 'file:') return 'Chrome chặn trang mở thẳng từ file khi gọi máy chủ Hugging Face. Anh mở trang qua link GitHub Pages của anh thì không bị chặn.' + detail;
   if (net) return 'Không kết nối được máy chủ. Máy chủ có thể đang quá tải hoặc khởi động, anh thử lại sau vài phút.' + detail;
   return 'Máy chủ báo lỗi: ' + m.slice(0, 220);
 }
