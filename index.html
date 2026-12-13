@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" data-own>
+<meta name="viewport" content="width=device-width, initial-scale=1" data-own>
+<title data-own>Dựng 3D từ ảnh</title>
+<meta name="claude:search" content="Công cụ dựng model 3D từ một ảnh sản phẩm bằng mô hình mã nguồn mở Hunyuan3D 2.1. Người dùng tải một ảnh hoặc ảnh tham chiếu nhiều góc (trước, sau, trái, phải), chọn chế độ, bấm tạo, xem model xoay trong khung 3D tối và tải về GLB, OBJ hoặc texture. Có chỉnh chiều cao thật để xuất đúng tỉ lệ cho 3ds Max. Giống một trình tạo image-to-3D kèm trình xem model." data-own>
+<link rel="preconnect" href="https://fonts.googleapis.com" data-own>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Inter:wght@400;500;600&display=swap" data-own>
+<style data-own>
+:root{color-scheme:light dark;--bg:light-dark(#ecebe7,#121212);--panel:light-dark(#fff,#1d1d1f);--ink:light-dark(#1a1a1a,#ededea);--mute:light-dark(#66635d,#a19e97);--line:light-dark(#d9d6cf,#2e2e30);--acc:#ff6a3d;--acc2:light-dark(#c9431a,#ff8a63);--stage:#1c1c1e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+a{color:var(--acc2)}
+button,input,select{font:inherit;color:inherit}
+header{max-width:1320px;margin:0 auto;padding:20px 20px 12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+header h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.02em}
+header p{margin:0;color:var(--mute)}
+main{max-width:1320px;margin:0 auto;padding:0 20px 24px;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h3{font-size:15px;margin-bottom:10px}
+.note{border-color:var(--acc);font-size:14px}
+.note p{margin:0 0 10px}
+#drop,.slot{display:grid;place-items:center;text-align:center;min-height:190px;border:1.5px dashed var(--line);border-radius:12px;cursor:pointer;padding:10px;color:var(--mute);font-size:14px;position:relative;overflow:hidden;background:light-dark(#f6f5f2,#171718)}
+#drop.over,#drop:focus-visible,.slot.over,.slot:focus-visible{border-color:var(--acc);outline:none}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.slot{min-height:120px;font-size:13px}
+.slot img{max-width:100%;max-height:110px;object-fit:contain;border-radius:6px}
+.slot b{font-size:14px}
+.slot .x{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:#000a;color:#fff;cursor:pointer;font-size:16px;line-height:1}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+#drop img,.slot img{max-width:100%;max-height:230px;object-fit:contain;border-radius:8px}
+#drop b{display:block;color:var(--ink);font-weight:600;margin-bottom:4px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:light-dark(#f0eee9,#141415);border-radius:10px;padding:3px;gap:3px;margin-bottom:10px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;inset:0}
+.seg span{display:block;text-align:center;padding:9px 6px;border-radius:8px;font-size:14px;cursor:pointer;line-height:1.25}
+.seg small{display:block;color:var(--mute);font-size:12px}
+.seg input:checked+span{background:var(--panel);box-shadow:0 1px 3px #0002;font-weight:600}
+.seg input:focus-visible+span{outline:2px solid var(--acc)}
+.lab{font-size:13px;color:var(--mute);margin:2px 0 6px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;padding:6px 0;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--acc);margin:1px 0 0;flex:none}
+.chk small{display:block;color:var(--mute);font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=text],input[type=password],input[type=number]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:light-dark(#fff,#141415);font-size:16px;min-height:44px}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500;font-size:15px}
+.btn:hover:not(:disabled){border-color:var(--acc)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.go{width:100%;background:var(--acc);border-color:var(--acc);color:#1a0b05;font-weight:600;font-size:17px;min-height:52px}
+.go:hover:not(:disabled){background:#ff7d55}
+.bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
+.bar.ind i{width:35%;animation:slide 1.4s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
+#msg{font-size:14px;margin:8px 0 0;color:var(--mute);min-height:1.5em;white-space:pre-line;overflow-wrap:anywhere}
+#msg.err{color:light-dark(#b3261e,#ff8f86)}
+details summary{cursor:pointer;font-weight:600;font-size:15px;min-height:28px}
+details .in{display:grid;gap:8px;margin-top:10px;font-size:14px}
+details .in p{margin:0;color:var(--mute);font-size:13px}
+.view{display:flex;flex-direction:column;gap:12px}
+#stage{position:relative;height:min(70vh,700px);min-height:380px;background:var(--stage);border-radius:16px;overflow:hidden;color:#ededea}
+#cv{display:block;width:100%;height:100%;touch-action:none}
+#stage.over{outline:3px solid var(--acc);outline-offset:-3px}
+#empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;pointer-events:none}
+#empty div{max-width:380px}
+#empty svg{width:120px;height:120px;margin-bottom:10px}
+#empty h2{font-size:clamp(24px,3vw,34px);margin-bottom:8px}
+#empty p{margin:0;color:#a19e97}
+.tools{position:absolute;top:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tools button{min-height:36px;padding:0 12px;border-radius:9px;border:1px solid #3a3a3d;background:#262628cc;color:#ededea;cursor:pointer;font-size:13px;backdrop-filter:blur(6px)}
+.tools button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a0b05;font-weight:600}
+#busy{position:absolute;left:12px;bottom:12px;background:#262628e6;border:1px solid #3a3a3d;border-radius:10px;padding:8px 12px;font-size:14px;display:none}
+#busy.on{display:block}
+.exp{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:start}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.facts div{background:light-dark(#f6f5f2,#171718);border-radius:10px;padding:8px 10px}
+.facts b{display:block;font-family:Sora,Inter,sans-serif;font-size:20px;font-weight:600;line-height:1.2}
+.facts span{font-size:12px;color:var(--mute)}
+.dl{display:grid;gap:8px}
+.dl .btn{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dl small{color:var(--mute);font-size:12px;font-weight:400}
+#hist{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+#hist button{flex:none;width:96px;height:96px;border-radius:12px;border:2px solid transparent;background:var(--stage);padding:0;cursor:pointer;scroll-snap-align:start;overflow:hidden}
+#hist button.on{border-color:var(--acc)}
+#hist img{width:100%;height:100%;object-fit:cover;display:block}
+.guide{max-width:1320px;margin:0 auto;padding:8px 20px 40px}
+.guide h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.steps .card p,.steps .card li{font-size:15px;margin:0 0 6px}
+.steps ol{margin:0;padding-left:20px}
+code{font-size:13px;background:light-dark(#f0eee9,#141415);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:light-dark(#f0eee9,#141415);padding:10px;border-radius:8px;font-size:13px;margin:6px 0}
+.lic{font-size:13px;color:var(--mute);margin-top:16px;max-width:900px}
+[hidden]{display:none!important}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.view{order:-1}#stage{height:56vh;min-height:320px}.exp,.steps{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.bar.ind i{animation:none;width:100%;opacity:.5}}
+</style>
+<script type="importmap" data-own>{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header data-own>
+  <h1>Dựng 3D từ ảnh</h1>
+  <p>Một ảnh sản phẩm, ra model 3D để đưa vào 3ds Max. Chạy bằng Hunyuan3D 2.1 mã nguồn mở.</p>
+</header>
+
+<main data-own>
+  <aside>
+    <div class="card note" id="inClaude" hidden>
+      <p>Trong Claude, trang không được phép gọi máy chủ dựng 3D, nên ở đây chỉ xem và xuất file 3D có sẵn.</p>
+      <p>Để tạo model, anh tải bản chạy trên máy rồi mở file bằng Chrome trên máy tính.</p>
+      <button class="btn" id="getLocal" type="button">Tải bản chạy trên máy (.html)</button>
+    </div>
+
+    <div class="card">
+      <h3>1. Ảnh sản phẩm</h3>
+      <div class="seg" role="radiogroup" aria-label="Kiểu ảnh">
+        <label><input type="radio" name="kind" value="one" checked><span>1 ảnh<small>Hunyuan3D 2.1</small></span></label>
+        <label><input type="radio" name="kind" value="mv"><span>Nhiều góc<small>ảnh tham chiếu</small></span></label>
+      </div>
+      <div id="single">
+        <div id="drop" tabindex="0" role="button" aria-label="Chọn ảnh sản phẩm">
+          <div id="dropTxt"><b>Bấm hoặc kéo ảnh vào đây</b>JPG, PNG, WEBP. Một món đồ, nhìn rõ, nền càng trơn càng tốt.</div>
+          <img id="thumb" alt="Ảnh đã chọn" hidden>
+        </div>
+      </div>
+      <div id="multi" hidden>
+        <div class="views" id="views"></div>
+        <p class="hint">Ảnh mặt trước là bắt buộc, các góc khác thêm được bao nhiêu thì model sát bấy nhiêu. Chụp cùng một món, cùng khoảng cách, góc vuông với mặt cần chụp. Chế độ này dùng bản Hunyuan3D 2 mv.</p>
+      </div>
+      <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+    </div>
+
+    <div class="card">
+      <h3>2. Cài đặt</h3>
+      <div class="lab">Tốc độ</div>
+      <div class="seg" role="radiogroup" aria-label="Tốc độ">
+        <label><input type="radio" name="spd" value="10" checked><span>Nhanh<small id="spdA">10 bước</small></span></label>
+        <label><input type="radio" name="spd" value="30"><span>Kỹ<small id="spdB">30 bước</small></span></label>
+      </div>
+      <div class="lab">Độ chi tiết lưới</div>
+      <div class="seg" role="radiogroup" aria-label="Độ chi tiết lưới">
+        <label><input type="radio" name="oct" value="256" checked><span>Thường<small>256</small></span></label>
+        <label><input type="radio" name="oct" value="384"><span>Cao<small>384, nặng hơn</small></span></label>
+      </div>
+      <label class="chk"><input type="checkbox" id="tex"><span>Có màu, vật liệu (texture)<small>Lâu hơn nhiều và tốn lượt GPU gấp 3. Bỏ chọn thì ra khối trắng.</small></span></label>
+      <label class="chk"><input type="checkbox" id="rembg" checked><span>Tự tách nền ảnh</span></label>
+      <label class="chk"><input type="checkbox" id="rand" checked><span>Mỗi lần ra một kiểu khác (seed ngẫu nhiên)</span></label>
+      <div class="row" id="seedRow" hidden><label class="lab" for="seed" style="margin:0">Seed</label><input type="number" id="seed" value="1234" min="0" max="10000000" style="flex:1"></div>
+    </div>
+
+    <div class="card">
+      <button class="btn go" id="go" type="button" disabled>Tạo model 3D</button>
+      <div class="bar" id="bar" hidden><i></i></div>
+      <p id="msg" role="status" aria-live="polite">Chọn ảnh để bắt đầu.</p>
+    </div>
+
+    <details class="card" id="srv">
+      <summary>Máy chủ và lượt dùng</summary>
+      <div class="in">
+        <label for="space">Máy chủ (tên Space hoặc địa chỉ)</label>
+        <input type="text" id="space" value="tencent/Hunyuan3D-2.1" autocomplete="off" spellcheck="false">
+        <p>Mặc định là bản dùng thử công khai trên Hugging Face. Có thể thay bằng Space anh tự nhân bản, hoặc địa chỉ máy anh tự chạy.</p>
+        <label for="spaceMv">Máy chủ cho chế độ nhiều góc</label>
+        <input type="text" id="spaceMv" value="tencent/Hunyuan3D-2mv" autocomplete="off" spellcheck="false">
+        <label for="token">HF token (không bắt buộc)</label>
+        <input type="password" id="token" placeholder="hf_..." autocomplete="off" spellcheck="false">
+        <p>Không có token thì lượt GPU miễn phí rất ít. Token tài khoản Hugging Face miễn phí cho thêm lượt. Token chỉ gửi tới Hugging Face.</p>
+        <label class="chk"><input type="checkbox" id="remember"><span>Nhớ token trên trình duyệt này</span></label>
+      </div>
+    </details>
+  </aside>
+
+  <section class="view" aria-label="Khung xem 3D">
+    <div id="stage">
+      <canvas id="cv" aria-label="Model 3D, kéo để xoay, cuộn để phóng to"></canvas>
+      <div id="empty"><div>
+        <svg viewBox="0 0 120 120" fill="none" stroke-linejoin="round" aria-hidden="true">
+          <path d="M60 14 102 38v44L60 106 18 82V38z" stroke="#4a4a4e" stroke-width="2"/>
+          <path d="M18 38 60 62l42-24M60 62v44" stroke="#4a4a4e" stroke-width="2"/>
+          <path d="M60 14 102 38 60 62 18 38z" fill="#ff6a3d" fill-opacity=".9"/>
+          <path d="M18 38 60 62v44L18 82z" fill="#ff6a3d" fill-opacity=".35"/>
+        </svg>
+        <h2>Model sẽ hiện ở đây</h2>
+        <p>Kéo để xoay, cuộn để phóng to. Có thể thả sẵn file .glb hoặc .obj vào khung này để xem và xuất lại.</p>
+      </div></div>
+      <div class="tools" id="tools" hidden>
+        <button type="button" data-mode="orig" aria-pressed="true">Gốc</button>
+        <button type="button" data-mode="clay" aria-pressed="false">Đất sét</button>
+        <button type="button" data-mode="wire" aria-pressed="false">Khung lưới</button>
+        <button type="button" id="spin" aria-pressed="false">Tự xoay</button>
+        <button type="button" id="reset">Góc ban đầu</button>
+      </div>
+      <div id="busy"></div>
+    </div>
+
+    <div class="exp card" id="exp" hidden>
+      <div>
+        <h3>Kích thước thật</h3>
+        <label class="lab" for="hcm">Chiều cao món đồ (cm), để xuất đúng tỉ lệ</label>
+        <input type="number" id="hcm" min="0" step="0.1" placeholder="Ví dụ 75">
+        <div class="facts">
+          <div><b id="fW">–</b><span>Rộng</span></div>
+          <div><b id="fD">–</b><span>Sâu</span></div>
+          <div><b id="fH">–</b><span>Cao</span></div>
+          <div><b id="fF">–</b><span>Số mặt</span></div>
+          <div><b id="fV">–</b><span>Số đỉnh</span></div>
+          <div><b id="fT">–</b><span>Texture</span></div>
+        </div>
+      </div>
+      <div>
+        <h3>Tải về</h3>
+        <div class="dl">
+          <button class="btn" id="dGlb" type="button">GLB <small>3ds Max 2023 trở lên, giữ texture</small></button>
+          <button class="btn" id="dObj" type="button">OBJ <small>chỉ hình khối, đơn vị cm</small></button>
+          <button class="btn" id="dPng" type="button">Texture PNG <small>gán lại cho OBJ</small></button>
+        </div>
+        <p class="lab" id="dlNote" style="margin-top:8px"></p>
+      </div>
+    </div>
+
+    <div id="histWrap" hidden>
+      <div class="lab">Model đã làm trong lần mở trang này</div>
+      <div id="hist"></div>
+    </div>
+  </section>
+</main>
+
+<section class="guide" data-own>
+  <h2>Cách dùng</h2>
+  <div class="steps">
+    <div class="card">
+      <h3>Dùng ngay</h3>
+      <ol>
+        <li>Mở trang bằng Chrome, tốt nhất qua link Space của anh (xem thẻ bên cạnh).</li>
+        <li>Chọn 1 ảnh, hoặc chọn Nhiều góc và thêm ảnh trước, sau, trái, phải. Bấm Tạo model 3D.</li>
+        <li>Nhập chiều cao thật, tải GLB hoặc OBJ.</li>
+      </ol>
+      <p style="margin-top:8px;color:var(--mute)">Khối trắng thường mất 1 đến 3 phút, có texture lâu hơn. Máy chủ công khai đông thì phải xếp hàng.</p>
+    </div>
+    <div class="card">
+      <h3>Đưa trang lên mạng (nên làm)</h3>
+      <ol>
+        <li>Đăng nhập <a href="https://huggingface.co/new-space">huggingface.co</a>, bấm New Space.</li>
+        <li>Đặt tên, chọn SDK là Static, để Public, bấm Create Space.</li>
+        <li>Vào tab Files, Upload files, tải file này lên với tên <code>index.html</code> (ghi đè file có sẵn).</li>
+        <li>Mở tab App: đó là link trang của anh, dùng được cả trên điện thoại.</li>
+      </ol>
+      <p style="margin-top:8px;color:var(--mute)">Mở file thẳng trên máy, Chrome có thể chặn kết nối tới máy chủ dựng 3D. Mở qua link Space thì không bị.</p>
+    </div>
+    <div class="card">
+      <h3>Thêm lượt miễn phí</h3>
+      <ol>
+        <li>Tạo tài khoản ở <a href="https://huggingface.co/join">huggingface.co</a>.</li>
+        <li>Vào Settings, Access Tokens, tạo token loại Read.</li>
+        <li>Dán vào ô HF token trong mục Máy chủ và lượt dùng.</li>
+      </ol>
+      <p style="margin-top:8px;color:var(--mute)">Muốn chạy riêng không xếp hàng: Duplicate Space <a href="https://huggingface.co/spaces/tencent/Hunyuan3D-2.1">tencent/Hunyuan3D-2.1</a> về tài khoản anh (thuê GPU, có phí) rồi điền tên Space mới.</p>
+    </div>
+    <div class="card">
+      <h3>Chạy trên máy riêng</h3>
+      <p>Cần card NVIDIA: khoảng 10 GB VRAM cho hình khối, 29 GB nếu cả texture. Mã nguồn ở <a href="https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1">GitHub Tencent-Hunyuan/Hunyuan3D-2.1</a>, cài theo README rồi chạy:</p>
+      <pre>python3 gradio_app.py --model_path tencent/Hunyuan3D-2.1 --subfolder hunyuan3d-dit-v2-1 --texgen_model_path tencent/Hunyuan3D-2.1 --low_vram_mode</pre>
+      <p>Máy chủ chạy trên máy chỉ nhận trang mở qua localhost: trong thư mục chứa file này chạy <code>python -m http.server 8000</code>, mở <code>http://localhost:8000/dung-3d-tu-anh.html</code>, rồi điền <code>http://127.0.0.1:8080</code> vào ô Máy chủ.</p>
+    </div>
+  </div>
+  <p class="lic">Trang này là giao diện riêng, gọi mô hình mã nguồn mở Hunyuan3D 2.1 (1 ảnh) và Hunyuan3D 2 mv (nhiều góc) của Tencent, theo giấy phép Tencent Hunyuan 3D Community của từng bản: không dùng ở EU, Anh và Hàn Quốc, không dùng kết quả để huấn luyện mô hình AI khác, sản phẩm trên 1 triệu người dùng mỗi tháng phải xin phép Tencent. Ảnh anh chọn được gửi tới máy chủ đã điền ở trên. Bản 13/12, số 6.</p>
+</section>
+
+<script data-own>
+{ /* báo lỗi nếu thư viện 3D không tải được */
+  window.__t3d = setTimeout(() => {
+    if (window.__ready) return;
+    const m = document.getElementById('msg');
+    m.textContent = 'Không tải được thư viện 3D. Kiểm tra mạng rồi tải lại trang.';
+    m.className = 'err';
+  }, 20000);
+}
+</script>
+<script type="module" data-own>
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+window.__ready = true; clearTimeout(window.__t3d);
+
+const GRADIO = 'https://cdn.jsdelivr.net/npm/@gradio/client@1.19.1/dist/browser.js';
+const FFLATE = 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js';
+const $ = s => document.querySelector(s);
+const onClaudeHost = /(^|\.)(claudeusercontent\.com|claude\.ai|claude\.site|claude\.com)$/i.test(location.hostname);
+let inClaude = typeof window.claude?.use === 'function' || onClaudeHost;
+const CLAUDE_MSG = 'Trong Claude, trang không được gọi máy chủ dựng 3D. Anh bấm "Tải bản chạy trên máy" ở trên rồi mở file bằng Chrome.';
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem('dung3d.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { v === null ? localStorage.removeItem('dung3d.' + k) : localStorage.setItem('dung3d.' + k, JSON.stringify(v)); } catch {} }
+};
+
+/* Gọi Hugging Face không kèm cookie: tránh bị chặn CORS khi trang mở từ file hoặc từ trang khác */
+{
+  const _fetch = window.fetch.bind(window);
+  const HF = /(^|\.)(hf\.space|huggingface\.co)$/i;
+  window.fetch = (input, init) => {
+    try {
+      const u = new URL(input instanceof Request ? input.url : String(input), location.href);
+      if (HF.test(u.hostname)) {
+        if (input instanceof Request) input = new Request(input, { credentials: 'omit' });
+        else init = { ...(init || {}), credentials: 'omit' };
+      }
+    } catch {}
+    return _fetch(input, init);
+  };
+}
+async function connectTo(Client, ref, opts) {
+  /* Gọi thẳng địa chỉ .hf.space trước: bỏ qua bước tra cứu trên huggingface.co hay bị chặn */
+  const tries = [ref];
+  if (/^[\w-]+\/[\w.-]+$/.test(ref)) tries.unshift('https://' + ref.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.hf.space');
+  let last;
+  for (const r of tries) {
+    try { return await Client.connect(r, opts); } catch (e) { last = e; console.warn('Kết nối thất bại', r, e); }
+  }
+  throw last;
+}
+
+/* ---------- viewer ---------- */
+const stage = $('#stage'), canvas = $('#cv');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1c1c1e);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(3, 5, 2); scene.add(sun);
+const cam = new THREE.PerspectiveCamera(35, 1, 0.01, 2000);
+cam.position.set(2.4, 1.6, 3);
+const ctl = new OrbitControls(cam, canvas);
+ctl.enableDamping = true; ctl.autoRotateSpeed = 1.4;
+const grid = new THREE.GridHelper(4, 20, 0x4a4a4e, 0x2c2c2e); scene.add(grid);
+const clay = new THREE.MeshStandardMaterial({ color: 0xd8d2c8, roughness: .85 });
+const wire = new THREE.MeshBasicMaterial({ color: 0xff6a3d, wireframe: true });
+let model = null, cur = null, mode = 'orig', home = null;
+const origMat = new Map();
+
+const resize = () => {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); cam.aspect = w / Math.max(h, 1); cam.updateProjectionMatrix();
+};
+const ro = new ResizeObserver(resize); ro.observe(stage); resize();
+renderer.setAnimationLoop(() => { ctl.update(); renderer.render(scene, cam); });
+
+function dispose(o) {
+  o.traverse(m => { if (m.isMesh) { m.geometry?.dispose(); const mats = [].concat(origMat.get(m) || m.material); mats.forEach(x => { if (x && x !== clay && x !== wire) { Object.values(x).forEach(v => v?.isTexture && v.dispose()); x.dispose(); } }); } });
+}
+
+async function loadModel(blob, kind, name, thumbFromHist) {
+  const buf = await blob.arrayBuffer();
+  let obj;
+  if (kind === 'obj') obj = new OBJLoader().parse(new TextDecoder().decode(buf));
+  else obj = (await new GLTFLoader().parseAsync(buf, '')).scene;
+  if (model) { scene.remove(model); dispose(model); }
+  origMat.clear();
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const c = box.getCenter(new THREE.Vector3());
+  obj.position.sub(new THREE.Vector3(c.x, box.min.y, c.z));
+  model = new THREE.Group(); model.add(obj); scene.add(model);
+  let faces = 0, verts = 0, map = null;
+  model.traverse(m => {
+    if (!m.isMesh) return;
+    origMat.set(m, m.material);
+    const g = m.geometry; verts += g.attributes.position.count;
+    faces += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    for (const x of [].concat(m.material)) if (x?.map && !map) map = x.map;
+  });
+  const size = box.getSize(new THREE.Vector3());
+  cur = { blob, kind, name, size, faces: Math.round(faces), verts, map };
+  const md = Math.max(size.x, size.y, size.z) || 1;
+  grid.scale.setScalar(md * 1.6 / 4);
+  const d = md * 2.3;
+  home = { pos: new THREE.Vector3(d * .75, size.y * .55 + d * .32, d), tgt: new THREE.Vector3(0, size.y / 2, 0) };
+  cam.near = md / 200; cam.far = md * 200; cam.updateProjectionMatrix();
+  goHome();
+  setMode(map || kind === 'glb' ? mode : 'clay');
+  $('#empty').hidden = true; $('#tools').hidden = false; $('#exp').hidden = false;
+  showFacts();
+  if (!thumbFromHist) setTimeout(() => addHist(cur), 400);
+}
+function goHome() { if (!home) return; cam.position.copy(home.pos); ctl.target.copy(home.tgt); ctl.update(); }
+function setMode(m) {
+  mode = m;
+  if (model) model.traverse(o => { if (o.isMesh) o.material = m === 'clay' ? clay : m === 'wire' ? wire : origMat.get(o); });
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+}
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+$('#spin').addEventListener('click', e => { ctl.autoRotate = !ctl.autoRotate; e.currentTarget.setAttribute('aria-pressed', String(ctl.autoRotate)); });
+$('#reset').addEventListener('click', goHome);
+
+/* ---------- size & export ---------- */
+const fmt = n => n >= 100 ? Math.round(n).toLocaleString('vi-VN') : n.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+function cmPerUnit() { const h = parseFloat($('#hcm').value); return h > 0 && cur?.size.y ? h / cur.size.y : 0; }
+function showFacts() {
+  if (!cur) return;
+  const k = cmPerUnit(), s = cur.size;
+  const v = x => k ? fmt(x * k) + ' cm' : fmt(x) + ' đv';
+  $('#fW').textContent = v(s.x); $('#fD').textContent = v(s.z); $('#fH').textContent = v(s.y);
+  $('#fF').textContent = fmt(cur.faces); $('#fV').textContent = fmt(cur.verts);
+  $('#fT').textContent = cur.map ? 'Có' : 'Không';
+  $('#dPng').disabled = !cur.map;
+  $('#dlNote').textContent = k ? 'Xuất theo kích thước thật: OBJ tính bằng cm, GLB tính bằng mét.' : 'Chưa nhập chiều cao: file giữ đơn vị gốc của model (đv), vào Max cần scale lại.';
+}
+$('#hcm').addEventListener('input', showFacts);
+
+function scaledClone(f) {
+  const prev = mode; setMode('orig');
+  const g = new THREE.Group(); const c = model.clone(true); c.scale.setScalar(f); g.add(c); g.updateMatrixWorld(true);
+  setMode(prev); return g;
+}
+const base = () => (cur?.name || 'model').replace(/\.[^.]+$/, '').replace(/[^\w\-]+/g, '_').slice(0, 60) || 'model';
+let dl = null;
+async function save(name, blob) {
+  if (!inClaude) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return;
+  }
+  if (!dl) return say('Trong Claude chưa tải file được. Anh dùng bản chạy trên máy.', true);
+  let data = blob, fname = name;
+  if (!/\.(png|html|stl|zip)$/i.test(name)) {
+    const { zipSync } = await import(FFLATE);
+    data = new Blob([zipSync({ [name]: new Uint8Array(await blob.arrayBuffer()) })]); fname = name + '.zip';
+  }
+  try { await dl.save({ filename: fname, data }); }
+  catch (e) { if (e?.code !== 'declined') say('Không lưu được file: ' + (e?.message || e), true); }
+}
+$('#dGlb').addEventListener('click', async () => {
+  if (!cur) return;
+  const k = cmPerUnit();
+  if (!k && cur.kind === 'glb') return save(base() + '.glb', cur.blob);
+  const ab = await new GLTFExporter().parseAsync(scaledClone(k ? k / 100 : 1), { binary: true });
+  save(base() + (k ? '_' + Math.round(parseFloat($('#hcm').value)) + 'cm' : '') + '.glb', new Blob([ab], { type: 'model/gltf-binary' }));
+});
+$('#dObj').addEventListener('click', () => {
+  if (!cur) return;
+  const k = cmPerUnit();
+  const txt = new OBJExporter().parse(scaledClone(k || 1));
+  save(base() + (k ? '_cm' : '') + '.obj', new Blob([txt], { type: 'text/plain' }));
+});
+$('#dPng').addEventListener('click', () => {
+  const img = cur?.map?.image; if (!img) return;
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  c.getContext('2d').drawImage(img, 0, 0);
+  c.toBlob(b => b && save(base() + '_texture.png', b), 'image/png');
+});
+
+/* ---------- history ---------- */
+const hist = [];
+function addHist(item) {
+  try { item.thumb = renderer.domElement.toDataURL('image/jpeg', .7); } catch { item.thumb = ''; }
+  if (hist.includes(item)) return;
+  hist.unshift(item); if (hist.length > 10) hist.pop();
+  drawHist();
+}
+function drawHist() {
+  $('#histWrap').hidden = !hist.length;
+  const box = $('#hist'); box.textContent = '';
+  hist.forEach(it => {
+    const b = document.createElement('button'); b.type = 'button'; b.title = it.name;
+    b.setAttribute('aria-label', 'Mở lại ' + it.name);
+    if (it === cur || (cur && it.blob === cur.blob)) b.className = 'on';
+    if (it.thumb) { const im = document.createElement('img'); im.src = it.thumb; im.alt = ''; b.append(im); }
+    b.addEventListener('click', async () => { await loadModel(it.blob, it.kind, it.name, true); drawHist(); });
+    box.append(b);
+  });
+}
+
+/* ---------- image input ---------- */
+let imgFile = null;
+const drop = $('#drop'), fileIn = $('#file');
+function pickImage(f) {
+  if (!f || !/^image\/(png|jpe?g|webp)$/.test(f.type)) return say('Anh chọn ảnh JPG, PNG hoặc WEBP nhé.', true);
+  if (f.size > 15e6) return say('Ảnh lớn quá 15 MB, anh thu nhỏ bớt rồi chọn lại.', true);
+  imgFile = f;
+  const t = $('#thumb'); if (t.src) URL.revokeObjectURL(t.src);
+  t.src = URL.createObjectURL(f); t.hidden = false; $('#dropTxt').hidden = true;
+  canGo(); say('Ảnh đã sẵn sàng: ' + f.name);
+}
+/* nhiều góc */
+let kind = 'one';
+const views = { front: null, back: null, left: null, right: null };
+const VIEW_NAMES = { front: 'Trước', back: 'Sau', left: 'Trái', right: 'Phải' };
+const okImg = f => f && /^image\/(png|jpe?g|webp)$/.test(f.type) && f.size <= 15e6;
+let slotTarget = null;
+function drawViews() {
+  const box = $('#views'); box.textContent = '';
+  for (const k of Object.keys(views)) {
+    const d = document.createElement('div'); d.className = 'slot'; d.tabIndex = 0; d.setAttribute('role', 'button');
+    d.setAttribute('aria-label', 'Ảnh mặt ' + VIEW_NAMES[k]);
+    const f = views[k];
+    if (f) {
+      const im = document.createElement('img'); im.src = f._url; im.alt = 'Mặt ' + VIEW_NAMES[k]; d.append(im);
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Bỏ ảnh mặt ' + VIEW_NAMES[k]);
+      x.addEventListener('click', e => { e.stopPropagation(); URL.revokeObjectURL(f._url); views[k] = null; drawViews(); canGo(); });
+      d.append(x);
+    } else {
+      const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = VIEW_NAMES[k];
+      t.append(b, k === 'front' ? 'Bắt buộc' : 'Không bắt buộc'); d.append(t);
+    }
+    const open = () => { slotTarget = k; fileIn.click(); };
+    d.addEventListener('click', open);
+    d.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    d.addEventListener('dragover', e => { e.preventDefault(); d.classList.add('over'); });
+    d.addEventListener('dragleave', () => d.classList.remove('over'));
+    d.addEventListener('drop', e => {
+      e.preventDefault(); e.stopPropagation(); d.classList.remove('over');
+      const fs = [...e.dataTransfer.files];
+      if (fs.length > 1) return fillViews(fs, k);
+      if (fs[0]) setView(k, fs[0]);
+    });
+    box.append(d);
+  }
+}
+function setView(k, f) {
+  if (!okImg(f)) return say('Anh chọn ảnh JPG, PNG hoặc WEBP, dưới 15 MB nhé.', true);
+  if (views[k]) URL.revokeObjectURL(views[k]._url);
+  f._url = URL.createObjectURL(f); views[k] = f; drawViews(); canGo();
+  say('Đã thêm ảnh mặt ' + VIEW_NAMES[k].toLowerCase() + '.');
+}
+function fillViews(fs, start) {
+  const order = Object.keys(views), i = order.indexOf(start || 'front');
+  fs.slice(0, 4 - i).forEach((f, j) => setView(order[i + j], f));
+}
+function canGo() { $('#go').disabled = busy || !(kind === 'one' ? imgFile : views.front); }
+function setKind(v) {
+  kind = v;
+  $('#single').hidden = v !== 'one'; $('#multi').hidden = v === 'one';
+  $('#spdA').textContent = v === 'one' ? '10 bước' : '5 bước'; $('#spdB').textContent = v === 'one' ? '30 bước' : '10 bước';
+  canGo();
+  if (v === 'mv' && !views.front && imgFile) setView('front', imgFile);
+}
+document.querySelectorAll('[name=kind]').forEach(r => r.addEventListener('change', () => setKind(r.value)));
+drawViews();
+drop.addEventListener('click', () => fileIn.click());
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileIn.click(); } });
+fileIn.addEventListener('change', () => {
+  const fs = [...fileIn.files]; fileIn.value = '';
+  if (slotTarget) { const k = slotTarget; slotTarget = null; if (fs.length > 1) fillViews(fs, k); else if (fs[0]) setView(k, fs[0]); }
+  else pickImage(fs[0]);
+});
+fileIn.multiple = false;
+document.addEventListener('click', e => { if (e.target.closest('.slot')) fileIn.multiple = true; else if (e.target.closest('#drop')) fileIn.multiple = false; }, true);
+for (const [el, fn] of [[drop, f => pickImage(f)], [stage, f => openModelFile(f)]]) {
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
+  el.addEventListener('dragleave', () => el.classList.remove('over'));
+  el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) fn(f); });
+}
+document.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/')); if (!f) return; if (kind === 'one') pickImage(f); else { const k = Object.keys(views).find(k => !views[k]) || 'front'; setView(k, f); } });
+async function openModelFile(f) {
+  if (f.type.startsWith('image/')) return kind === 'one' ? pickImage(f) : setView(Object.keys(views).find(k => !views[k]) || 'front', f);
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  if (!['glb', 'obj'].includes(ext)) return say('Khung 3D mở được file .glb hoặc .obj.', true);
+  try { await loadModel(f, ext, f.name); say('Đã mở ' + f.name); }
+  catch (e) { say('Không đọc được file này: ' + (e?.message || e), true); }
+}
+
+/* ---------- settings ---------- */
+const rand = $('#rand');
+rand.addEventListener('change', () => { $('#seedRow').hidden = rand.checked; });
+const tok = $('#token'), rem = $('#remember'), space = $('#space'), spaceMv = $('#spaceMv');
+tok.value = ls.get('token', ''); rem.checked = !!tok.value; space.value = ls.get('space', space.value); spaceMv.value = ls.get('spaceMv', spaceMv.value);
+const keep = () => { ls.set('token', rem.checked && tok.value.trim() ? tok.value.trim() : null); ls.set('space', space.value.trim() || null); ls.set('spaceMv', spaceMv.value.trim() || null); };
+tok.addEventListener('change', keep); rem.addEventListener('change', keep); space.addEventListener('change', keep); spaceMv.addEventListener('change', keep);
+
+/* ---------- status ---------- */
+let busy = false, tick = null, t0 = 0;
+function say(t, err) { const m = $('#msg'); m.textContent = t; m.className = err ? 'err' : ''; }
+function prog(text, pct) {
+  const bar = $('#bar'); bar.hidden = false;
+  if (pct == null) { bar.classList.add('ind'); bar.firstElementChild.style.width = ''; }
+  else { bar.classList.remove('ind'); bar.firstElementChild.style.width = Math.max(3, Math.min(100, pct)) + '%'; }
+  $('#busy').textContent = text + ' · ' + Math.round((Date.now() - t0) / 1000) + ' giây';
+  $('#busy').dataset.t = text;
+}
+function setBusy(on) {
+  busy = on; canGo(); $('#go').textContent = on ? 'Đang dựng…' : 'Tạo model 3D';
+  $('#busy').classList.toggle('on', on);
+  clearInterval(tick);
+  if (on) { t0 = Date.now(); tick = setInterval(() => { const b = $('#busy'); b.textContent = (b.dataset.t || '') + ' · ' + Math.round((Date.now() - t0) / 1000) + ' giây'; }, 1000); }
+  else $('#bar').hidden = true;
+}
+function why(e) {
+  if (typeof window.claude?.use === 'function') setupClaude();
+  const m = String(e?.message || e?.title || e || '').replace(/^Error:\s*/, '');
+  const detail = m ? '\nChi tiết: ' + m.slice(0, 160) : '';
+  if (/quota|GPU (duration|task)|exceeded|ZeroGPU/i.test(m)) return 'Hết lượt GPU miễn phí. Anh dán HF token trong mục Máy chủ và lượt dùng để có thêm lượt, hoặc thử lại sau.';
+  if (inClaude) return CLAUDE_MSG;
+  if (/login|credentials|401|unauthor/i.test(m)) return 'Máy chủ cần đăng nhập. Anh kiểm tra lại HF token, hoặc dùng máy chủ công khai mặc định.' + detail;
+  if (/sleep|paused|building|starting|runtime error/i.test(m)) return 'Máy chủ đang tạm nghỉ hoặc đang khởi động. Anh thử lại sau vài phút.' + detail;
+  const net = /fetch|network|load failed|cors|could not|config|metadata|destructure|undefined|connect/i.test(m);
+  if (net && location.protocol === 'file:') return 'Chrome chặn trang mở thẳng từ file khi gọi máy chủ Hugging Face. Cách chắc chạy: đưa file này lên một Space tĩnh miễn phí (mục "Đưa trang lên mạng" ở dưới) rồi mở link đó.' + detail;
+  if (net) return 'Không kết nối được máy chủ. Máy chủ có thể đang quá tải hoặc khởi động, anh thử lại sau vài phút.' + detail;
+  return 'Máy chủ báo lỗi: ' + m.slice(0, 220);
+}
+function findFiles(x, out = []) {
+  if (!x || typeof x !== 'object') return out;
+  if (typeof x.url === 'string' && (x.path || x.orig_name)) out.push(x);
+  else for (const v of Array.isArray(x) ? x : Object.values(x)) findFiles(v, out);
+  return out;
+}
+
+/* ---------- generate ---------- */
+async function generate() {
+  const mv = kind === 'mv';
+  if (busy || !(mv ? views.front : imgFile)) return;
+  setBusy(true); say('Đang kết nối máy chủ…'); prog('Đang kết nối máy chủ');
+  try {
+    const { Client, handle_file } = await import(GRADIO);
+    const token = tok.value.trim();
+    const opts = { events: ['data', 'status'] };
+    if (/^hf_\w+/.test(token)) opts.hf_token = token;
+    const app = await connectTo(Client, mv ? (spaceMv.value.trim() || 'tencent/Hunyuan3D-2mv') : (space.value.trim() || 'tencent/Hunyuan3D-2.1'), opts);
+    const api = await app.view_api();
+    const named = api?.named_endpoints || {};
+    const wantTex = $('#tex').checked;
+    let ep = [wantTex ? '/generation_all' : '/shape_generation', '/shape_generation', '/generation_all'].find(n => named[n])
+      || Object.keys(named).find(n => /shape|generat/i.test(n));
+    if (!ep) throw new Error('Máy chủ này không có chức năng tạo model 3D từ ảnh.');
+    if (wantTex && ep !== '/generation_all') say('Máy chủ này không làm texture, em tạo khối trắng.');
+    const vals = {
+      steps: mv ? (document.querySelector('[name=spd]:checked').value === '10' ? 5 : 10) : +document.querySelector('[name=spd]:checked').value,
+      guidance_scale: 5, seed: rand.checked ? Math.floor(Math.random() * 1e7) : +$('#seed').value || 0,
+      octree_resolution: +document.querySelector('[name=oct]:checked').value,
+      check_box_rembg: $('#rembg').checked, num_chunks: 8000, randomize_seed: rand.checked
+    };
+    const params = named[ep].parameters || [];
+    const names = params.map(p => p.parameter_name);
+    if (mv) {
+      if (!names.includes('mv_image_front')) throw new Error('Máy chủ này không nhận ảnh nhiều góc.');
+      for (const k of Object.keys(views)) vals['mv_image_' + k] = views[k] ? handle_file(views[k]) : null;
+    }
+    const imgParam = mv ? null : params.find(p => p.parameter_name === 'image') || params.find(p => p.component === 'Image');
+    if (!mv && !imgParam) throw new Error('Không tìm thấy ô nhận ảnh trên máy chủ.');
+    const data = {};
+    for (const p of params) {
+      const n = p.parameter_name;
+      if (p === imgParam) data[n] = handle_file(imgFile);
+      else if (n in vals) data[n] = vals[n];
+      else if (!p.parameter_has_default) data[n] = null;
+    }
+    prog('Đang gửi ảnh');
+    let result = null;
+    for await (const ev of app.submit(ep, data)) {
+      if (ev.type === 'status') {
+        if (ev.stage === 'error') throw new Error(ev.message || ev.title || 'Lỗi không rõ');
+        if (ev.stage === 'pending' && ev.position != null) prog('Đang xếp hàng, vị trí ' + (ev.position + 1));
+        else if (ev.stage === 'pending' || ev.stage === 'generating') {
+          const p = ev.progress_data?.find(x => x?.length && x.index != null);
+          if (p) prog(p.desc || 'Đang dựng model', (p.index + 1) / p.length * 100);
+          else prog(wantTex ? 'Đang dựng hình và vẽ texture' : 'Đang dựng hình khối');
+        }
+      } else if (ev.type === 'data') { result = ev.data; break; }
+    }
+    if (!result) throw new Error('Máy chủ không trả kết quả.');
+    const files = findFiles(result);
+    const glb = files.find(f => /textured.*\.glb/i.test(f.url + (f.path || ''))) || files.find(f => /\.glb($|\?)/i.test(f.url) || /\.glb$/i.test(f.path || '')) || files[0];
+    if (!glb) throw new Error('Không thấy file model trong kết quả.');
+    const usedSeed = (Array.isArray(result) ? result : []).find(v => typeof v === 'number');
+    if (usedSeed != null) $('#seed').value = usedSeed;
+    prog('Đang tải model về', 95);
+    let r = await fetch(glb.url).catch(() => null);
+    if ((!r || !r.ok) && opts.hf_token) r = await fetch(glb.url, { headers: { Authorization: 'Bearer ' + opts.hf_token } });
+    if (!r || !r.ok) throw new Error('Không tải được file model (' + (r?.status || 'mạng') + ').');
+    const blob = await r.blob();
+    const srcName = mv ? views.front.name : imgFile.name;
+    const nm = srcName.replace(/\.[^.]+$/, '') + (mv ? '_nhieugoc' : '') + (ep === '/generation_all' ? '_texture' : '_khoi') + '.glb';
+    await loadModel(blob, /\.obj/i.test(glb.url) ? 'obj' : 'glb', nm);
+    say('Xong sau ' + Math.round((Date.now() - t0) / 1000) + ' giây. Nhập chiều cao thật rồi tải file ở dưới khung 3D.');
+    try { app.close?.(); } catch {}
+  } catch (e) {
+    console.error(e);
+    say(why(e), true);
+  } finally { setBusy(false); }
+}
+$('#go').addEventListener('click', generate);
+
+/* ---------- inside Claude ---------- */
+let claudeSet = false;
+function setupClaude() {
+  if (claudeSet) return; claudeSet = true; inClaude = true;
+  $('#inClaude').hidden = false;
+  $('#getLocal').disabled = true;
+  (window.claude?.use ? window.claude.use('downloads') : Promise.resolve(null)).then(d => {
+    dl = d; $('#getLocal').disabled = !d;
+    if (!d) $('#getLocal').textContent = 'Tải bản chạy trên máy: chưa dùng được ở đây';
+  }).catch(() => {});
+  $('#getLocal').addEventListener('click', async () => {
+    if (!dl || !window.__SRC) return;
+    try { await dl.save({ filename: 'dung-3d-tu-anh.html', data: window.__SRC }); }
+    catch (e) { if (e?.code !== 'declined') say('Không lưu được file: ' + (e?.message || e), true); }
+  });
+}
+if (inClaude) setupClaude();
+else setTimeout(() => { if (typeof window.claude?.use === 'function') setupClaude(); }, 1500);
+</script>
+<script data-own>
+{ /* giữ bản gốc của trang để tải về chạy trên máy */
+  const c = document.documentElement.cloneNode(true);
+  c.removeAttribute('data-theme'); c.removeAttribute('style'); c.removeAttribute('class');
+  for (const p of [c.querySelector('head'), c.querySelector('body')]) if (p) for (const el of [...p.children]) if (!el.hasAttribute('data-own')) el.remove();
+  window.__SRC = '<!DOCTYPE html>\n' + c.outerHTML;
+}
+</script>
+</body>
+</html>
